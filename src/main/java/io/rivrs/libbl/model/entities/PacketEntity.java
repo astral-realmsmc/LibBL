@@ -2,11 +2,14 @@ package io.rivrs.libbl.model.entities;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.manager.protocol.ProtocolManager;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
+import com.github.retrooper.packetevents.protocol.component.builtin.item.ItemSwingAnimation;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityMetadataProvider;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.Equipment;
+import com.github.retrooper.packetevents.protocol.player.InteractionHand;
 import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import com.github.retrooper.packetevents.wrapper.play.server.*;
@@ -455,14 +458,15 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
      * Plays a client side animation on the entity, for every viewer. Purely visual, nothing about the
      * entity state changes.
      * <p>
-     * The damage tilt has its own packet, see {@link #hurt(float)}.
+     * The damage tilt has its own packet, see {@link #hurt(float)}. Arm swings are sent with the
+     * swing animation packet on 26.3+, see {@link #swingHand(MainHand)}.
      */
     public void animate(EntityAnimation animation) {
-        this.sendPacket(this.buildAnimationPacket(animation));
+        this.sendPacket(this.animationPacket(animation));
     }
 
     public void animate(Player player, EntityAnimation animation) {
-        this.sendPacket(player, this.buildAnimationPacket(animation));
+        this.sendPacket(player, this.animationPacket(animation));
     }
 
     /**
@@ -470,11 +474,11 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
      * {@link io.rivrs.libbl.event.entity.PacketEntityInteractEvent}, where {@link MainHand#RIGHT} is the main hand.
      */
     public void swingHand(MainHand hand) {
-        this.animate(this.swingAnimation(hand));
+        this.sendPacket(this.swingPacket(hand));
     }
 
     public void swingHand(Player player, MainHand hand) {
-        this.animate(player, this.swingAnimation(hand));
+        this.sendPacket(player, this.swingPacket(hand));
     }
 
     /**
@@ -519,6 +523,27 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
 
     private EntityAnimation swingAnimation(MainHand hand) {
         return hand == MainHand.LEFT ? EntityAnimation.SWING_OFF_HAND : EntityAnimation.SWING_MAIN_HAND;
+    }
+
+    /**
+     * 26.3 removed the arm swings from the animate packet, they now go through their own packet.
+     */
+    private static boolean usesSwingAnimationPacket() {
+        return PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_26_3);
+    }
+
+    private PacketWrapper<?> swingPacket(MainHand hand) {
+        return usesSwingAnimationPacket()
+                ? this.buildSwingAnimationPacket(hand)
+                : this.buildAnimationPacket(this.swingAnimation(hand));
+    }
+
+    private PacketWrapper<?> animationPacket(EntityAnimation animation) {
+        return switch (animation) {
+            case SWING_MAIN_HAND -> this.swingPacket(MainHand.RIGHT);
+            case SWING_OFF_HAND -> this.swingPacket(MainHand.LEFT);
+            default -> this.buildAnimationPacket(animation);
+        };
     }
 
     // Metadata
@@ -672,6 +697,15 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
 
     protected WrapperPlayServerEntityAnimation buildAnimationPacket(EntityAnimation animation) {
         return new WrapperPlayServerEntityAnimation(this.id, animation.type());
+    }
+
+    /**
+     * Swing packet used on 26.3+, with the vanilla swing (whack, 6 ticks).
+     */
+    protected WrapperPlayServerSwingAnimation buildSwingAnimationPacket(MainHand hand) {
+        return new WrapperPlayServerSwingAnimation(this.id,
+                hand == MainHand.LEFT ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+                new ItemSwingAnimation(ItemSwingAnimation.Type.WHACK, 6));
     }
 
     protected WrapperPlayServerHurtAnimation buildHurtAnimationPacket(float yaw) {
