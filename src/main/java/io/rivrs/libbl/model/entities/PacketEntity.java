@@ -641,6 +641,10 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
         if (!this.viewers.add(player.getUniqueId()))
             return;
 
+        // Not spawned yet: sendPacket would drop these, and spawn() sends them to every viewer
+        if (!this.alive)
+            return;
+
         LinkedList<PacketWrapper<?>> packets = this.buildSpawnPackets(player);
         for (PacketWrapper<?> packet : packets) {
             this.sendPacket(player, packet);
@@ -828,7 +832,19 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
             this.metadataPending = true;
             return;
         }
+        if (!this.hasMetadataRecipients())
+            return;
         this.sendPacket(this.buildMetadataPacket());
+    }
+
+    /**
+     * Whether a metadata update would reach anyone. Building the packet is the expensive part (every
+     * {@link #entityData} value is converted, items included), so setters called before
+     * {@link #spawn()} or while nobody watches skip it: sendPacket would drop it anyway, and the spawn
+     * and add-viewer packets carry the full current metadata.
+     */
+    private boolean hasMetadataRecipients() {
+        return this.alive && !this.viewers.isEmpty();
     }
 
     /**
@@ -857,6 +873,8 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
     }
 
     public void updateMetadata(EntityMetadataProvider provider) {
+        if (!this.hasMetadataRecipients())
+            return;
         this.sendPacket(this.buildMetadataPacket(provider));
     }
 
