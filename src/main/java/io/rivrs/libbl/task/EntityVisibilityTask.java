@@ -16,6 +16,7 @@ import com.polaris.polarisUtils.api.model.PlayerSnapshot;
 import com.polaris.polarisUtils.api.utils.FieldOfView;
 
 import io.rivrs.libbl.LibBL;
+import io.rivrs.libbl.model.CullingBounds;
 import io.rivrs.libbl.model.entities.PacketEntity;
 import io.rivrs.libbl.service.EntityService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,10 @@ import net.kyori.adventure.key.Key;
  * serves every region on Folia. Viewers are added and removed from that thread, so the
  * {@link io.rivrs.libbl.event.entity.PacketEntityAddViewerEvent} and
  * {@link io.rivrs.libbl.event.entity.PacketEntityRemoveViewerEvent} it causes are asynchronous.
+ * <p>
+ * The field of view and line of sight tests work on the volume the entity is drawn in
+ * ({@link PacketEntity#cullingBounds()}), not on its location: a scaled up entity, or one sunk into
+ * blocks, stays visible as long as a part of it can be seen.
  */
 @RequiredArgsConstructor
 public class EntityVisibilityTask implements Runnable {
@@ -142,10 +147,18 @@ public class EntityVisibilityTask implements Runnable {
         if (!LibBL.FIELD_OF_VIEW_ENABLED() || !entity.fieldOfViewCulled())
             return true;
 
-        double centerY = y + LibBL.FIELD_OF_VIEW_ENTITY_OFFSET();
-        boolean inView = FieldOfView.isInFieldOfView(snapshot, x, centerY, z, LibBL.FIELD_OF_VIEW_COS_HALF_ANGLE(), LibBL.FIELD_OF_VIEW_ENTITY_RADIUS())
+        CullingBounds bounds = entity.cullingBounds();
+        double centerX = x + bounds.centerX();
+        double centerY = y + bounds.centerY();
+        double centerZ = z + bounds.centerZ();
+        double radius = bounds.radius();
+
+        boolean inView = FieldOfView.isInFieldOfView(snapshot, centerX, centerY, centerZ, LibBL.FIELD_OF_VIEW_COS_HALF_ANGLE(), radius)
                          && (!LibBL.LINE_OF_SIGHT_ENABLED()
-                             || api.hasLineOfSight(world, snapshot.x(), snapshot.eyeY(), snapshot.z(), x, centerY, z, LibBL.LINE_OF_SIGHT_MAX_DISTANCE()));
+                             || api.canSeeBox(world, snapshot.x(), snapshot.eyeY(), snapshot.z(),
+                                              centerX - bounds.halfX(), centerY - bounds.halfY(), centerZ - bounds.halfZ(),
+                                              centerX + bounds.halfX(), centerY + bounds.halfY(), centerZ + bounds.halfZ(),
+                                              radius > LibBL.LINE_OF_SIGHT_CORNER_RADIUS(), LibBL.LINE_OF_SIGHT_MAX_DISTANCE()));
 
         if (inView) {
             lastSeen.put(snapshot.uniqueId(), now);

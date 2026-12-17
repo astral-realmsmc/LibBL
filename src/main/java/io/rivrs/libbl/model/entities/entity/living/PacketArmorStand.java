@@ -4,6 +4,7 @@ import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.util.Vector3f;
+import io.rivrs.libbl.model.CullingBounds;
 import io.rivrs.libbl.model.entities.entity.PacketLivingEntity;
 import io.rivrs.libbl.model.flag.ArmorStandFlags;
 import io.rivrs.libbl.model.flag.Flag;
@@ -17,6 +18,12 @@ import java.util.UUID;
 
 @Getter
 public class PacketArmorStand extends PacketLivingEntity {
+
+    /**
+     * What a full size armor stand is drawn in: its 1.975 blocks high body, with room for the arms,
+     * whatever they hold and a block on the head. Marker stands are drawn the same.
+     */
+    private static final CullingBounds BOUNDS = new CullingBounds(0.0D, 1.05D, 0.0D, 0.6D, 1.05D, 0.6D);
 
     private Vector3f headRotation = new Vector3f(0, 0, 0);
     private Vector3f bodyRotation = new Vector3f(0, 0, 0);
@@ -72,6 +79,11 @@ public class PacketArmorStand extends PacketLivingEntity {
         this.rightLegRotation = rotation;
 
         this.updateMetadata();
+    }
+
+    @Override
+    protected CullingBounds defaultCullingBounds() {
+        return BOUNDS.scale((this.hasFlag(ArmorStandFlags.IS_SMALL) ? 0.5D : 1.0D) * this.scaleAttribute());
     }
 
     @Override

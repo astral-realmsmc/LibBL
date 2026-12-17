@@ -7,7 +7,9 @@ visibility:
     # Aperture of the view cone, in degrees. The vanilla client sees roughly 110°,
     # a slightly wider cone avoids entities popping in at the edge of the screen.
     angle: 130.0
-    # Radius of the entity bounding sphere, an entity is visible as soon as this sphere enters the cone
+    # Radius of the entity bounding sphere, an entity is visible as soon as this sphere enters the cone.
+    # Scaled by the entity scale attribute (or display scale). Armor stands use their own size instead,
+    # and plugins can set the exact volume of an entity (PacketEntity#cullingBounds).
     entity-radius: 1.0
     # Vertical offset of the entity center, relative to its location
     entity-offset: 1.0
@@ -20,3 +22,8 @@ visibility:
     enabled: false
     # Maximum traced distance, in blocks
     max-distance: 64.0
+    # Rays stop where they enter the entity volume, so blocks inside an entity never hide it.
+    # The center of the volume is traced first; entities whose bounding radius exceeds this value
+    # (in blocks) also trace their 8 corners when the center is hidden, so a large entity peeking
+    # around a wall stays visible. A full size armor stand is 1.35, scale 2 doubles it.
+    corner-sampling-radius: 1.5

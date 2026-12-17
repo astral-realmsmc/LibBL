@@ -47,6 +47,8 @@ public final class LibBL extends JavaPlugin {
     private static boolean LINE_OF_SIGHT_ENABLED;
     @Getter
     private static double LINE_OF_SIGHT_MAX_DISTANCE;
+    @Getter
+    private static double LINE_OF_SIGHT_CORNER_RADIUS;
 
     private EntityService entityService;
     private BlockService blockService;
@@ -75,6 +77,7 @@ public final class LibBL extends JavaPlugin {
         FIELD_OF_VIEW_ENTITY_OFFSET = this.getConfig().getDouble("visibility.field-of-view.entity-offset", 1.0D);
         FIELD_OF_VIEW_GRACE_PERIOD = this.getConfig().getLong("visibility.field-of-view.grace-period", 1000L);
         LINE_OF_SIGHT_MAX_DISTANCE = this.getConfig().getDouble("visibility.line-of-sight.max-distance", 64.0D);
+        LINE_OF_SIGHT_CORNER_RADIUS = this.getConfig().getDouble("visibility.line-of-sight.corner-sampling-radius", 1.5D);
 
         // The line of sight is traced against the chunk cache of PolarisUtils, it cannot work without it
         LINE_OF_SIGHT_ENABLED = this.getConfig().getBoolean("visibility.line-of-sight.enabled", false);

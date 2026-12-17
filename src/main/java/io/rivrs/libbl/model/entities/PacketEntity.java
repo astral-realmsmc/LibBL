@@ -3,6 +3,7 @@ package io.rivrs.libbl.model.entities;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.manager.protocol.ProtocolManager;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
+import com.github.retrooper.packetevents.protocol.attribute.Attributes;
 import com.github.retrooper.packetevents.protocol.component.builtin.item.ItemSwingAnimation;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
@@ -22,6 +23,7 @@ import io.rivrs.libbl.event.entity.PacketEntityAddViewerEvent;
 import io.rivrs.libbl.event.entity.PacketEntityDespawnEvent;
 import io.rivrs.libbl.event.entity.PacketEntityRemoveViewerEvent;
 import io.rivrs.libbl.event.entity.PacketEntitySpawnEvent;
+import io.rivrs.libbl.model.CullingBounds;
 import io.rivrs.libbl.model.EntityAnimation;
 import io.rivrs.libbl.model.EquipmentType;
 import io.rivrs.libbl.model.ViewerHolder;
@@ -94,6 +96,11 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
      * of view, line of sight); distance always applies.
      */
     protected volatile boolean fieldOfViewCulled = true;
+    /**
+     * Volume set by the owner of the entity, overriding the one worked out from its type and scale.
+     */
+    @Getter(AccessLevel.NONE)
+    private volatile @Nullable CullingBounds customCullingBounds;
 
     // batch(): how deep, and whether a setter asked for the metadata meanwhile
     @Getter(AccessLevel.NONE)
@@ -251,6 +258,49 @@ public abstract class PacketEntity implements EntityMetadataProvider, ViewerHold
      */
     public void fieldOfViewCulled(boolean culled) {
         this.fieldOfViewCulled = culled;
+    }
+
+    /**
+     * Volume the visibility task considers the entity drawn in, relative to its location: an entity is
+     * kept for a player as long as a part of this box may be on their screen and not behind blocks.
+     * <p>
+     * Read from the visibility thread, so it must not touch the world. Unless set through
+     * {@link #cullingBounds(CullingBounds)}, it comes from {@link #defaultCullingBounds()}.
+     */
+    public CullingBounds cullingBounds() {
+        CullingBounds custom = this.customCullingBounds;
+        return custom != null ? custom : this.defaultCullingBounds();
+    }
+
+    /**
+     * Overrides the volume the entity is drawn in, for an entity whose model reaches out of what its
+     * type and scale suggest (a large item on the head of an armor stand, a long text...).
+     *
+     * @param bounds relative to the entity location, {@code null} to go back to the default one
+     */
+    public void cullingBounds(@Nullable CullingBounds bounds) {
+        this.customCullingBounds = bounds;
+    }
+
+    /**
+     * Volume worked out from the entity itself: the configured sphere ({@code visibility.field-of-view.entity-radius}
+     * and {@code entity-offset}), scaled by the {@code scale} attribute.
+     */
+    protected CullingBounds defaultCullingBounds() {
+        return CullingBounds.sphere(0.0D, LibBL.FIELD_OF_VIEW_ENTITY_OFFSET(), 0.0D, LibBL.FIELD_OF_VIEW_ENTITY_RADIUS())
+                .scale(this.scaleAttribute());
+    }
+
+    /**
+     * Base value of the {@code scale} attribute sent to the viewers, {@code 1} when there is none.
+     */
+    protected double scaleAttribute() {
+        double scale = 1.0D;
+        for (WrapperPlayServerUpdateAttributes.Property property : this.properties) {
+            if (property.getAttribute() == Attributes.SCALE)
+                scale = property.getValue(); // LibBL only appends attributes, the latest one is what the client uses
+        }
+        return scale;
     }
 
     /**

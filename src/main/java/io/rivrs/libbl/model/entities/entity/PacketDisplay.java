@@ -5,6 +5,7 @@ import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.util.Quaternion4f;
 import com.github.retrooper.packetevents.util.Vector3f;
+import io.rivrs.libbl.model.CullingBounds;
 import io.rivrs.libbl.model.entities.PacketEntity;
 import lombok.Getter;
 import org.bukkit.Color;
@@ -130,6 +131,20 @@ public abstract class PacketDisplay extends PacketEntity {
     public void glowColor(Color glowColor) {
         this.glowColor = glowColor;
         this.updateMetadata();
+    }
+
+    /**
+     * The configured sphere grown by the largest scale component and moved by the translation, the
+     * rotations being ignored since the sphere looks the same from every side.
+     */
+    @Override
+    protected CullingBounds defaultCullingBounds() {
+        Vector3f scale = this.scale;
+        Vector3f translation = this.translation;
+        double factor = Math.max(Math.abs(scale.getX()), Math.max(Math.abs(scale.getY()), Math.abs(scale.getZ())));
+        return super.defaultCullingBounds()
+                .scale(factor)
+                .offset(translation.getX(), translation.getY(), translation.getZ());
     }
 
     @Override
